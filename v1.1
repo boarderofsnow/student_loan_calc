@@ -1,0 +1,358 @@
+import React, { useState, useMemo } from 'react';
+import { LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+
+export default function StudentLoanCalculator() {
+  const [loanAmount, setLoanAmount] = useState(450000);
+  const [apr, setApr] = useState(7.0);
+  const [monthlyPayment, setMonthlyPayment] = useState(5000);
+  const [maxDuration, setMaxDuration] = useState(120);
+  const [annualLumpSum, setAnnualLumpSum] = useState(0);
+  const [lumpSumYears, setLumpSumYears] = useState(10);
+
+  const calculatePayoff = useMemo(() => {
+    let balance = loanAmount;
+    let month = 0;
+    const monthlyRate = apr / 100 / 12;
+    const schedule = [];
+    let totalInterest = 0;
+    const maxLumpSumMonths = lumpSumYears * 12;
+
+    while (balance > 0 && month < maxDuration) {
+      const interestCharge = balance * monthlyRate;
+      totalInterest += interestCharge;
+      
+      let principalPayment = monthlyPayment - interestCharge;
+      
+      // Check if this is the end of a year and within the lump sum period
+      const isYearEnd = (month + 1) % 12 === 0;
+      const withinLumpSumPeriod = month < maxLumpSumMonths;
+      
+      if (isYearEnd && withinLumpSumPeriod && annualLumpSum > 0) {
+        principalPayment += annualLumpSum;
+      }
+
+      // Don't overpay
+      if (principalPayment > balance) {
+        principalPayment = balance;
+      }
+
+      balance -= principalPayment;
+
+      schedule.push({
+        month,
+        balance: Math.max(0, balance),
+        principal: principalPayment,
+        interest: interestCharge,
+        payment: principalPayment + interestCharge,
+        lumpSum: (isYearEnd && withinLumpSumPeriod && annualLumpSum > 0) ? annualLumpSum : 0
+      });
+
+      month++;
+      
+      if (balance <= 0) break;
+    }
+
+    return {
+      schedule,
+      totalMonths: month,
+      totalInterest: totalInterest,
+      totalPaid: loanAmount + totalInterest,
+      paidOff: balance <= 0
+    };
+  }, [loanAmount, apr, monthlyPayment, maxDuration, annualLumpSum, lumpSumYears]);
+
+  const years = (calculatePayoff.totalMonths / 12).toFixed(1);
+
+  return (
+    <div style={{ padding: '20px', maxWidth: '1200px', margin: '0 auto', fontFamily: 'system-ui, sans-serif' }}>
+      <h1 style={{ color: '#1e40af', marginBottom: '30px' }}>Student Loan Payoff Calculator</h1>
+      
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '30px' }}>
+        <div>
+          <h2 style={{ fontSize: '18px', marginBottom: '15px', color: '#374151' }}>Loan Details</h2>
+          
+          <div style={{ marginBottom: '15px' }}>
+            <label style={{ display: 'block', marginBottom: '5px', fontWeight: '500' }}>
+              Loan Amount: ${loanAmount.toLocaleString()}
+            </label>
+            <input
+              type="range"
+              min="1000"
+              max="500000"
+              step="1000"
+              value={loanAmount}
+              onChange={(e) => setLoanAmount(Number(e.target.value))}
+              style={{ width: '100%' }}
+            />
+            <input
+              type="number"
+              value={loanAmount}
+              onChange={(e) => setLoanAmount(Number(e.target.value))}
+              style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #d1d5db', borderRadius: '4px' }}
+            />
+          </div>
+
+          <div style={{ marginBottom: '15px' }}>
+            <label style={{ display: 'block', marginBottom: '5px', fontWeight: '500' }}>
+              APR: {apr.toFixed(2)}%
+            </label>
+            <input
+              type="range"
+              min="0"
+              max="15"
+              step="0.1"
+              value={apr}
+              onChange={(e) => setApr(Number(e.target.value))}
+              style={{ width: '100%' }}
+            />
+            <input
+              type="number"
+              value={apr}
+              onChange={(e) => setApr(Number(e.target.value))}
+              step="0.1"
+              style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #d1d5db', borderRadius: '4px' }}
+            />
+          </div>
+
+          <div style={{ marginBottom: '15px' }}>
+            <label style={{ display: 'block', marginBottom: '5px', fontWeight: '500' }}>
+              Monthly Payment: ${monthlyPayment.toLocaleString()}
+            </label>
+            <input
+              type="range"
+              min="50"
+              max="10000"
+              step="50"
+              value={monthlyPayment}
+              onChange={(e) => setMonthlyPayment(Number(e.target.value))}
+              style={{ width: '100%' }}
+            />
+            <input
+              type="number"
+              value={monthlyPayment}
+              onChange={(e) => setMonthlyPayment(Number(e.target.value))}
+              style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #d1d5db', borderRadius: '4px' }}
+            />
+          </div>
+
+          <div style={{ marginBottom: '15px' }}>
+            <label style={{ display: 'block', marginBottom: '5px', fontWeight: '500' }}>
+              Maximum Payoff Duration: {maxDuration} months ({(maxDuration / 12).toFixed(1)} years)
+            </label>
+            <input
+              type="range"
+              min="12"
+              max="600"
+              step="6"
+              value={maxDuration}
+              onChange={(e) => setMaxDuration(Number(e.target.value))}
+              style={{ width: '100%' }}
+            />
+            <input
+              type="number"
+              value={maxDuration}
+              onChange={(e) => setMaxDuration(Number(e.target.value))}
+              style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #d1d5db', borderRadius: '4px' }}
+            />
+          </div>
+        </div>
+
+        <div>
+          <h2 style={{ fontSize: '18px', marginBottom: '15px', color: '#374151' }}>Annual Lump Sum Payments</h2>
+          <p style={{ fontSize: '14px', color: '#6b7280', marginBottom: '15px' }}>
+            Optional extra payment made at the end of each year
+          </p>
+          
+          <div style={{ marginBottom: '15px' }}>
+            <label style={{ display: 'block', marginBottom: '5px', fontWeight: '500' }}>
+              Annual Lump Sum Amount: ${annualLumpSum.toLocaleString()}
+            </label>
+            <input
+              type="range"
+              min="0"
+              max="50000"
+              step="500"
+              value={annualLumpSum}
+              onChange={(e) => setAnnualLumpSum(Number(e.target.value))}
+              style={{ width: '100%' }}
+            />
+            <input
+              type="number"
+              value={annualLumpSum}
+              onChange={(e) => setAnnualLumpSum(Number(e.target.value))}
+              style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #d1d5db', borderRadius: '4px' }}
+            />
+          </div>
+
+          <div style={{ marginBottom: '15px' }}>
+            <label style={{ display: 'block', marginBottom: '5px', fontWeight: '500' }}>
+              Apply Annual Payment For: {lumpSumYears} years
+            </label>
+            <input
+              type="range"
+              min="1"
+              max="10"
+              step="1"
+              value={lumpSumYears}
+              onChange={(e) => setLumpSumYears(Number(e.target.value))}
+              style={{ width: '100%' }}
+            />
+            <input
+              type="number"
+              value={lumpSumYears}
+              onChange={(e) => setLumpSumYears(Math.min(10, Math.max(1, Number(e.target.value))))}
+              min="1"
+              max="10"
+              style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #d1d5db', borderRadius: '4px' }}
+            />
+          </div>
+
+          {annualLumpSum > 0 && (
+            <div style={{
+              backgroundColor: '#f0f9ff',
+              border: '1px solid #0ea5e9',
+              padding: '15px',
+              borderRadius: '8px',
+              marginTop: '20px'
+            }}>
+              <div style={{ fontSize: '14px', color: '#0c4a6e', marginBottom: '8px' }}>
+                <strong>Annual Payment Schedule:</strong>
+              </div>
+              <div style={{ fontSize: '13px', color: '#0c4a6e' }}>
+                ${annualLumpSum.toLocaleString()} will be applied at months: {
+                  Array.from({ length: lumpSumYears }, (_, i) => (i + 1) * 12).join(', ')
+                }
+              </div>
+              <div style={{ fontSize: '13px', color: '#0c4a6e', marginTop: '8px' }}>
+                <strong>Total extra payments:</strong> ${(annualLumpSum * lumpSumYears).toLocaleString()}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {!calculatePayoff.paidOff && (
+        <div style={{
+          backgroundColor: '#fef3c7',
+          border: '1px solid #fbbf24',
+          padding: '15px',
+          borderRadius: '8px',
+          marginBottom: '20px',
+          color: '#92400e'
+        }}>
+          <strong>Warning:</strong> With current payment settings, the loan will not be fully paid off within {maxDuration} months. 
+          Consider increasing your monthly payment or adding larger annual lump sum payments.
+        </div>
+      )}
+
+      <div style={{ 
+        backgroundColor: '#eff6ff', 
+        padding: '20px', 
+        borderRadius: '8px', 
+        marginBottom: '30px',
+        display: 'grid',
+        gridTemplateColumns: 'repeat(4, 1fr)',
+        gap: '20px'
+      }}>
+        <div>
+          <div style={{ fontSize: '14px', color: '#6b7280', marginBottom: '5px' }}>Payoff Time</div>
+          <div style={{ fontSize: '24px', fontWeight: 'bold', color: '#1e40af' }}>
+            {calculatePayoff.paidOff ? `${years} years` : `>${(maxDuration / 12).toFixed(1)} years`}
+          </div>
+          <div style={{ fontSize: '12px', color: '#6b7280' }}>
+            ({calculatePayoff.paidOff ? `${calculatePayoff.totalMonths} months` : `exceeds ${maxDuration} months`})
+          </div>
+        </div>
+        <div>
+          <div style={{ fontSize: '14px', color: '#6b7280', marginBottom: '5px' }}>Total Interest</div>
+          <div style={{ fontSize: '24px', fontWeight: 'bold', color: '#dc2626' }}>
+            ${calculatePayoff.totalInterest.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+          </div>
+        </div>
+        <div>
+          <div style={{ fontSize: '14px', color: '#6b7280', marginBottom: '5px' }}>Total Paid</div>
+          <div style={{ fontSize: '24px', fontWeight: 'bold', color: '#374151' }}>
+            ${calculatePayoff.totalPaid.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+          </div>
+        </div>
+        <div>
+          <div style={{ fontSize: '14px', color: '#6b7280', marginBottom: '5px' }}>Interest Rate</div>
+          <div style={{ fontSize: '24px', fontWeight: 'bold', color: '#7c3aed' }}>
+            {(calculatePayoff.totalInterest / loanAmount * 100).toFixed(1)}%
+          </div>
+          <div style={{ fontSize: '12px', color: '#6b7280' }}>of original loan</div>
+        </div>
+      </div>
+
+      <h2 style={{ fontSize: '18px', marginBottom: '15px', color: '#374151' }}>Loan Balance Over Time</h2>
+      <ResponsiveContainer width="100%" height={300}>
+        <AreaChart data={calculatePayoff.schedule}>
+          <CartesianGrid strokeDasharray="3 3" />
+          <XAxis 
+            dataKey="month" 
+            label={{ value: 'Month', position: 'insideBottom', offset: -5 }}
+          />
+          <YAxis 
+            label={{ value: 'Balance ($)', angle: -90, position: 'insideLeft' }}
+          />
+          <Tooltip 
+            formatter={(value) => `$${value.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
+            labelFormatter={(label) => `Month ${label}`}
+          />
+          <Area 
+            type="monotone" 
+            dataKey="balance" 
+            stroke="#3b82f6" 
+            fill="#93c5fd" 
+            name="Remaining Balance"
+          />
+        </AreaChart>
+      </ResponsiveContainer>
+
+      <h2 style={{ fontSize: '18px', marginTop: '30px', marginBottom: '15px', color: '#374151' }}>
+        Principal vs Interest Breakdown
+      </h2>
+      <ResponsiveContainer width="100%" height={300}>
+        <AreaChart data={calculatePayoff.schedule}>
+          <CartesianGrid strokeDasharray="3 3" />
+          <XAxis 
+            dataKey="month"
+            label={{ value: 'Month', position: 'insideBottom', offset: -5 }}
+          />
+          <YAxis 
+            label={{ value: 'Payment ($)', angle: -90, position: 'insideLeft' }}
+          />
+          <Tooltip 
+            formatter={(value) => `$${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
+            labelFormatter={(label) => `Month ${label}`}
+          />
+          <Legend />
+          <Area 
+            type="monotone" 
+            dataKey="interest" 
+            stackId="1"
+            stroke="#ef4444" 
+            fill="#fca5a5" 
+            name="Interest"
+          />
+          <Area 
+            type="monotone" 
+            dataKey="principal" 
+            stackId="1"
+            stroke="#10b981" 
+            fill="#86efac" 
+            name="Principal"
+          />
+          <Area 
+            type="monotone" 
+            dataKey="lumpSum" 
+            stackId="1"
+            stroke="#8b5cf6" 
+            fill="#c4b5fd" 
+            name="Annual Lump Sum"
+          />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
